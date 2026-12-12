@@ -1,0 +1,15 @@
+# Environment & Rahasia
+.env
+*.pem
+*.key
+
+# Data & Binary PocketBase (Jangan di-commit)
+pb_data/
+pocketbase
+pocketbase.exe
+
+# Sistem & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+node_modules/
