@@ -20,7 +20,7 @@ Arsitektur SIZISNUR menerapkan pola `Single-Binary Monolith + Edge Offloading`, 
 
 ### **4. Lapisan Integrasi Eksternal (Backblaze B2 & OAuth2 Providers)**
 - **Storage S3 (Backblaze B2)**: File unggahan seperti image logo lembaga atau foto galeri lembaga maupun photo profile pengguna dikirim ke PocketBase lalu diteruskan ke Backblaze B2 melalui protokol S3 API. Disk VPS yang digunakan tetap bersih.
-- **OAuth2 (Google, Facebook, Microsoft)**: Proses verifikasi identitas pengguna ditangani oleh server raksasa penyedia OAuth2; server Anda hanya memvalidasi token balikannya.
+- **OAuth2 (Google, Facebook, Microsoft)**: Proses verifikasi identitas pengguna ditangani oleh server raksasa penyedia OAuth2; server yang digunakan hanya memvalidasi token balikannya.
 
 ## 2. Rincian Konsumsi Beban Sumber Daya per Komponen (pada VPS 1 vCPU / 1 GB RAM / 20 GB NVMe)
 
@@ -39,7 +39,7 @@ Arsitektur SIZISNUR menerapkan pola `Single-Binary Monolith + Edge Offloading`, 
 - Tanpa kompresi, total muatan JavaScript awal mencapai sekitar **1,1** MB per pengguna baru. Pastikan Caddy mengaktifkan kompresi `encode zstd gzip` pada `Caddyfile` agar ukuran transfernya menyusut drastis menjadi sekitar **220–260 KB**, sehingga halaman terbuka instan di jaringan seluler jamaah dan beban bandwidth VPS berkurang 75%.
 
 ### **2. File Non-Produksi di Dalam pb_public/:**
-- Di dalam arsip Anda terdapat folder `pb_public/tests/` (~420 KB) dan `pb_public/docs/` (~450 KB). Menghapus folder `tests/` sebelum atau sesudah deploy akan menjaga kebersihan server dan mencegah publik mengakses file pengujian.
+- Di dalam arsip yang ada terdapat folder `pb_public/tests/` (~420 KB) dan `pb_public/docs/` (~450 KB). Menghapus folder `tests/` sebelum atau sesudah deploy akan menjaga kebersihan server dan mencegah publik mengakses file pengujian.
 
 ### **3. Lonjakan Upload Image di Malam Takbiran:**
 - Karena RAM VPS adalah 1 GB, jika 20 orang mengunggah foto kamera mentah berukuran 5 MB secara bersamaan (total 100 MB _buffer_ memori), RAM bisa melonjak tajam. Dengan mengandalkan **Swap 2 GB** dan memastikan fitur kompresi gambar di sisi _frontend_ aktif, server tetap akan berdiri stabil tanpa _crash_ (_Out of Memory_).
