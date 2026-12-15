@@ -3,9 +3,9 @@ set -e
 
 PB_VERSION="0.25.2"
 
-echo "=== 1. Membuat Swap 2GB sebagai pengaman RAM VPS ==="
+echo "=== 1. Membuat Swap 1GB sebagai pengaman RAM VPS ==="
 if [ ! -f /swapfile ]; then
-    fallocate -l 2G /swapfile
+    fallocate -l 1G /swapfile
     chmod 600 /swapfile
     mkswap /swapfile
     swapon /swapfile
