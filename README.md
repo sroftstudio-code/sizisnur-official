@@ -8,7 +8,7 @@ Arsitektur SIZISNUR menerapkan pola `Single-Binary Monolith + Edge Offloading`, 
 ## 1. Pemetaan Lapisan Arsitektur Aplikasi
 
 ### **1. Lapisan Jaringan & Keamanan (Caddy Reverse Proxy)**
-- **Peran**: Menjadi pintu gerbang utama HTTPS (`zis.masjidannur.or.id`), mengelola sertifikat SSL Let's Encrypt otomatis, melakukan kompresi Gzip/Zstd, dan meneruskan trafik internal ke PocketBase (`127.0.0.1:8090`).
+- **Peran**: Menjadi pintu gerbang utama HTTPS (`subdomain.domain.ext`), mengelola sertifikat SSL Let's Encrypt otomatis, melakukan kompresi Gzip/Zstd, dan meneruskan trafik internal ke PocketBase (`127.0.0.1:8090`).
 
 ### **2. Lapisan Presentasi / Frontend (Vanilla JS SPA + PWA di `pb_public/`)**
 - **Peran**: Seluruh tampilan, _client-side routing_ (`router.js`), kalkulator zakat, pemindai QR (`jsqr.js`), generator kuitansi QR (`qrcode.js`), dan tema _dark mode_ dieksekusi langsung oleh CPU dan RAM _browser_ perangkat pengguna (HP/Laptop).
