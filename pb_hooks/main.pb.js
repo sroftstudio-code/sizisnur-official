@@ -1,16 +1,51 @@
 // <reference path="../pb_data/types.d.ts" />
 
+// HELPER: FORMAT NOMOR HP KE 628XXX
+function normalizePhone(raw) {
+    let phone = String(raw || "").replace(/\D/g, "");
+    if (phone.startsWith("0")) phone = "62" + phone.slice(1);
+    return phone;
+}
+
+// HELPER: KIRIM PESAN VIA GOWA LOKAL
+function sendGowaMessage(phone, message) {
+    const apiUrl = $os.getenv("GOWA_API_URL") || "http://127.0.0.1:3000";
+    const user = $os.getenv("GOWA_BASIC_USER");
+    const pass = $os.getenv("GOWA_BASIC_PASS");
+
+    if (!phone || !user || !pass) {
+        throw new Error("Konfigurasi GOWA atau nomor tujuan tidak lengkap");
+    }
+
+    const res = $http.send({
+        url: `${apiUrl}/send/message`,
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Basic " + btoa(`${user}:${pass}`)
+        },
+        body: JSON.stringify({
+            phone: normalizePhone(phone) + "@s.whatsapp.net",
+            message: message
+        }),
+        timeout: 10
+    });
+
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw new Error(`GOWA error HTTP ${res.statusCode}: ${res.raw}`);
+    }
+    return res;
+}
+
 // 1. VALIDASI & PENOMORAN KWITANSI OTOMATIS SAAT INPUT TRANSAKSI ZIS
 onRecordCreateRequest((e) => {
     const authRecord = e.httpContext.get("authRecord");
 
-    // Jika diinput langsung oleh Muzakki (bukan Amil/Admin), paksa status = pending
     if (!authRecord || authRecord.getString("role") === "muzakki") {
         e.record.set("status", "pending");
         e.record.set("verified_by", "");
     }
 
-    // Generate nomor kwitansi unik anti-bentrok (Format: ZIS-TAHUNBULAN-RANDOM)
     const now = new Date();
     const ym = now.getFullYear().toString() + String(now.getMonth() + 1).padStart(2, "0");
     const rand = $security.randomStringWithAlphabet(6, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
@@ -19,22 +54,18 @@ onRecordCreateRequest((e) => {
     e.next();
 }, "transactions");
 
-// 2. KIRIM NOTIFIKASI WHATSAPP VIA FLOWKIRIM SAAT TRANSAKSI DIVERIFIKASI AMIL
+// 2. KIRIM NOTIFIKASI WHATSAPP VIA GOWA SAAT TRANSAKSI DIVERIFIKASI AMIL
 onRecordAfterUpdateSuccess((e) => {
     const status = e.record.getString("status");
     const waSent = e.record.getBool("wa_notified");
 
-    // Kirim WA hanya jika status berubah jadi 'verified' dan belum pernah dikirimi WA
     if (status === "verified" && !waSent) {
         const phone = e.record.getString("muzakki_phone");
         const name = e.record.getString("muzakki_name") || "Muzakki";
         const amount = e.record.getInt("total_amount");
         const receiptNo = e.record.getString("receipt_no");
 
-        const apiUrl = $os.getenv("FLOWKIRIM_API_URL");
-        const apiKey = $os.getenv("FLOWKIRIM_API_KEY");
-
-        if (phone && apiUrl && apiKey) {
+        if (phone) {
             const formattedAmount = "Rp " + amount.toLocaleString("id-ID");
             const message =
                 `Assalamu'alaikum ${name},\n\n` +
@@ -45,32 +76,17 @@ onRecordAfterUpdateSuccess((e) => {
                 `— DKM / UPZ SIZISNUR`;
 
             try {
-                const res = $http.send({
-                    url: apiUrl,
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Authorization": `Bearer ${apiKey}`
-                    },
-                    body: JSON.stringify({
-                        phone: phone,
-                        message: message
-                    }),
-                    timeout: 10
-                });
-
-                if (res.statusCode >= 200 && res.statusCode < 300) {
-                    e.record.set("wa_notified", true);
-                    $app.save(e.record);
-                }
+                sendGowaMessage(phone, message);
+                e.record.set("wa_notified", true);
+                $app.save(e.record);
             } catch (err) {
-                $app.logger().error("Gagal kirim WA FlowKirim", "error", err, "receipt", receiptNo);
+                $app.logger().error("Gagal kirim WA GOWA", "error", err, "receipt", receiptNo);
             }
         }
     }
 }, "transactions");
 
-// 3. ENDPOINT PUBLIK AMAN UNTUK PORTAL TRANSPARANSI (HANYA TOTAL AGREGAT, TANPA DATA PRIBADI)
+// 3. ENDPOINT PUBLIK AMAN UNTUK PORTAL TRANSPARANSI
 routerAdd("GET", "/api/public/summary", (e) => {
     const result = new DynamicModel({
         total_amount: 0,
@@ -86,5 +102,99 @@ routerAdd("GET", "/api/public/summary", (e) => {
         verified_total_idr: result.total_amount,
         verified_count: result.total_transactions,
         updated_at: new Date().toISOString()
+    });
+});
+
+// 4. LOGIN PASSWORDLESS WA - TAHAP 1: REQUEST MAGIC LINK
+routerAdd("POST", "/api/wa-auth/request", (e) => {
+    const data = new DynamicModel({ phone: "" });
+    e.bindBody(data);
+
+    const phone = normalizePhone(data.phone);
+    if (phone.length < 10 || phone.length > 15) {
+        return e.json(400, { error: "Format nomor WhatsApp tidak valid" });
+    }
+
+    const token = $security.randomString(32);
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString(); // Berlaku 5 menit
+
+    const collection = $app.findCollectionByNameOrId("wa_tokens");
+    const record = new Record(collection);
+    record.set("phone", phone);
+    record.set("token", token);
+    record.set("used", false);
+    record.set("expires_at", expiresAt);
+    $app.save(record);
+
+    const appUrl = $os.getenv("APP_URL") || "https://domain.ext";
+    // Gunakan hash atau query param sesuai router.js SPA kamu
+    const verifyUrl = `${appUrl}/#/verify-wa?token=${token}`;
+
+    try {
+        sendGowaMessage(
+            phone,
+            `Assalamu'alaikum,\n\nKetuk tautan berikut untuk masuk ke akun *SIZISNUR* Anda (berlaku 5 menit):\n${verifyUrl}\n\nAbaikan pesan ini jika Anda tidak meminta akses masuk.`
+        );
+        return e.json(200, { message: "Tautan masuk telah dikirim ke WhatsApp Anda" });
+    } catch (err) {
+        $app.logger().error("Gagal kirim Magic Link WA", "error", err, "phone", phone);
+        return e.json(500, { error: "Gagal mengirim pesan WhatsApp" });
+    }
+});
+
+// 5. LOGIN PASSWORDLESS WA - TAHAP 2: KONFIRMASI TOMBOL & TERBITKAN JWT POCKETBASE
+routerAdd("POST", "/api/wa-auth/confirm", (e) => {
+    const data = new DynamicModel({ token: "", name: "" });
+    e.bindBody(data);
+
+    if (!data.token) {
+        return e.json(400, { error: "Token tidak ditemukan" });
+    }
+
+    let tokenRecord;
+    try {
+        tokenRecord = $app.findFirstRecordByFilter(
+            "wa_tokens",
+            "token = {:token} && used = false",
+            { token: data.token }
+        );
+    } catch (_) {
+        return e.json(400, { error: "Tautan tidak valid atau sudah digunakan" });
+    }
+
+    // Cek masa berlaku token (5 menit)
+    const expiresAt = new Date(tokenRecord.getString("expires_at")).getTime();
+    if (Date.now() > expiresAt) {
+        return e.json(400, { error: "Tautan sudah kedaluwarsa, silakan minta ulang" });
+    }
+
+    // Tandai token sudah terpakai
+    tokenRecord.set("used", true);
+    $app.save(tokenRecord);
+
+    const phone = tokenRecord.getString("phone");
+    const usersCol = $app.findCollectionByNameOrId("users");
+
+    // Cari user berdasarkan nomor WA, atau buat akun baru otomatis jika belum terdaftar
+    let userRecord;
+    try {
+        userRecord = $app.findFirstRecordByFilter("users", "phone = {:phone}", { phone: phone });
+    } catch (_) {
+        userRecord = new Record(usersCol);
+        userRecord.set("phone", phone);
+        userRecord.set("name", data.name || "Muzakki " + phone.slice(-4));
+        userRecord.set("role", "muzakki");
+        // PocketBase Auth collection wajib memiliki password acak internal meski login passwordless
+        userRecord.setPassword($security.randomString(32));
+        userRecord.setVerified(true);
+        $app.save(userRecord);
+    }
+
+    // Buat JWT Auth Token resmi PocketBase agar langsung dikenali SDK / localStorage SPA
+    const authToken = userRecord.newAuthToken();
+
+    return e.json(200, {
+        token: authToken,
+        record: userRecord
     });
 });

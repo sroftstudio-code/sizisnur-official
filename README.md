@@ -31,7 +31,7 @@ Arsitektur SIZISNUR menerapkan pola `Single-Binary Monolith + Edge Offloading`, 
 | PocketBase (Go + SQLite WAL)	| ~40–120 MB | 1% – 15% | ~50 MB (binary + DB) | Kueri baca (_read_) ratusan jamaah nyaris tanpa beban; CPU naik singkat saat banyak transaksi tulis (_write_) serentak.
 | Backblaze B2 Upload Relay | +20–80 MB (sementara) | 2% – 10% | 0 MB (disimpan di B2) | RAM terpakai sesaat sebagai _buffer_ di memori ketika beberapa user mengunggah image bersamaan. |
 | OAuth2 (Google, FB, Microsoft) | ~5–15 MB | < 1% | ~0 MB | Hanya melakukan _HTTPS handshake_ ringan berdurasi milidetik saat user klik tombol login sosial. |
-| Total Terpakai vs. Kapasitas VPS | ~370–580 MB (_dari 1.024 MB + 2 GB Swap_) | ~5% – 30% (_dari 1 vCPU_) | ~3,0 GB (_dari 20 GB_)	| **Masih tersisa ~440–650 MB RAM bebas** bahkan saat trafik puncak penghujung Ramadan. |
+| Total Terpakai vs. Kapasitas VPS | ~370–580 MB (_dari 1.024 MB + 1 GB Swap_) | ~5% – 30% (_dari 1 vCPU_) | ~3,0 GB (_dari 20 GB_)	| **Masih tersisa ~440–650 MB RAM bebas** bahkan saat trafik puncak penghujung Ramadan. |
 
 ## 3. Titik Kritis yang Perlu Diperhatikan (Bottleneck & Optimasi)
 
@@ -42,7 +42,7 @@ Arsitektur SIZISNUR menerapkan pola `Single-Binary Monolith + Edge Offloading`, 
 - Di dalam arsip yang ada terdapat folder `pb_public/tests/` (~420 KB) dan `pb_public/docs/` (~450 KB). Menghapus folder `tests/` sebelum atau sesudah deploy akan menjaga kebersihan server dan mencegah publik mengakses file pengujian.
 
 ### **3. Lonjakan Upload Image di Malam Takbiran:**
-- Karena RAM VPS adalah 1 GB, jika 20 orang mengunggah foto kamera mentah berukuran 5 MB secara bersamaan (total 100 MB _buffer_ memori), RAM bisa melonjak tajam. Dengan mengandalkan **Swap 2 GB** dan memastikan fitur kompresi gambar di sisi _frontend_ aktif, server tetap akan berdiri stabil tanpa _crash_ (_Out of Memory_).
+- Karena RAM VPS adalah 1 GB, jika 20 orang mengunggah foto kamera mentah berukuran 5 MB secara bersamaan (total 100 MB _buffer_ memori), RAM bisa melonjak tajam. Dengan mengandalkan **Swap 1 GB** (karena kebijakan VPS hanya mengizinkan 1 GB maksimal) dan memastikan fitur kompresi gambar di sisi _frontend_ aktif, server tetap akan berdiri stabil tanpa _crash_ (_Out of Memory_).
 
 ---
 
