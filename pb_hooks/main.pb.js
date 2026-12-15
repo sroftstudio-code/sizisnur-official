@@ -250,3 +250,22 @@ routerAdd("POST", "/api/wa-auth/confirm", (e) => {
         record: userRecord
     });
 });
+
+// 6. CRON JOB PEMBERSIH OTOMATIS TOKEN WA (> 24 JAM)
+// Berjalan setiap hari pukul 03:00 (waktu server)
+cronAdd("cleanup_wa_tokens", "0 3 * * *", () => {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000)
+        .toISOString()
+        .replace("T", " ");
+
+    try {
+        const res = $app.db()
+            .newQuery("DELETE FROM wa_tokens WHERE created < {:cutoff}")
+            .bind({ cutoff: cutoff })
+            .execute();
+
+        $app.logger().info("Pembersihan wa_tokens selesai", "deleted_rows", res.rowsAffected());
+    } catch (err) {
+        $app.logger().error("Gagal membersihkan wa_tokens lama", "error", err);
+    }
+});
