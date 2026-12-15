@@ -15,7 +15,32 @@
         -Server
     }
 
-    # Lindungi halaman Admin PocketBase (/_/) dari akses publik/brute-force
+    # 1. Rate Limit berbasis IP khusus endpoint Login & Konfirmasi WhatsApp
+    handle /api/wa-auth/* {
+        rate_limit {
+            zone wa_auth_request {
+                match {
+                    method POST
+                    path /api/wa-auth/request
+                }
+                key {remote_host}
+                events 5
+                window 1m
+            }
+            zone wa_auth_confirm {
+                match {
+                    method POST
+                    path /api/wa-auth/confirm
+                }
+                key {remote_host}
+                events 10
+                window 1m
+            }
+        }
+        reverse_proxy 127.0.0.1:8090
+    }
+
+    # 2. Lindungi halaman Admin PocketBase (/_/) dari akses publik/brute-force
     handle /_/* {
         basic_auth {
             {$ADMIN_BASIC_USER} {$ADMIN_BASIC_PASS_HASH}
@@ -23,6 +48,8 @@
         reverse_proxy 127.0.0.1:8090
     }
 
-    # Teruskan semua trafik aplikasi & API ke PocketBase (SPA frontend + REST API + Dashboard)
-    reverse_proxy 127.0.0.1:8090
+    # 3. Teruskan semua trafik aplikasi & API lainnya ke PocketBase
+    handle {
+        reverse_proxy 127.0.0.1:8090
+    }
 }

@@ -13,11 +13,54 @@ if [ ! -f /swapfile ]; then
     echo '/swapfile none swap sw 0 0' | tee -a /etc/fstab
 fi
 
-echo "=== 2. Install Caddy Reverse Proxy ==="
+echo "=== 2. Install Caddy dengan Modul Rate Limit ==="
 apt-get update && apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl unzip tar
+
+# 1. Install paket resmi caddy terlebih dahulu agar systemd service, user 'caddy', dan folder /etc/caddy otomatis terbuat
 curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
 curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | tee /etc/apt/sources.list.d/caddy-stable.list
 apt-get update && apt-get install -y caddy
+
+# 2. Deteksi arsitektur CPU (amd64 / arm64)
+ARCH=$(dpkg --print-architecture)
+case "$ARCH" in
+  amd64|arm64) ;;
+  *)
+    echo "Arsitektur $ARCH tidak didukung otomatis oleh skrip ini."
+    exit 1
+    ;;
+esac
+
+# 3. Unduh binary Caddy kustom dengan modul rate_limit dari server resmi Caddy
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+DOWNLOAD_URL="https://caddyserver.com/api/download?os=linux&arch=${ARCH}&p=github.com%2Fmholt%2Fcaddy-rate-limit"
+curl -fSL "$DOWNLOAD_URL" -o "$TMP_DIR/caddy_custom"
+
+# Cek apakah hasil unduhan berupa tar.gz, zip, atau binary langsung
+FILE_TYPE=$(file -b "$TMP_DIR/caddy_custom")
+systemctl stop caddy
+
+if echo "$FILE_TYPE" | grep -qi "gzip"; then
+  tar -xzf "$TMP_DIR/caddy_custom" -C "$TMP_DIR" caddy
+  install -m 0755 "$TMP_DIR/caddy" /usr/bin/caddy
+elif echo "$FILE_TYPE" | grep -qi "zip"; then
+  unzip -q "$TMP_DIR/caddy_custom" caddy -d "$TMP_DIR"
+  install -m 0755 "$TMP_DIR/caddy" /usr/bin/caddy
+else
+  # Jika server mengembalikan binary langsung
+  install -m 0755 "$TMP_DIR/caddy_custom" /usr/bin/caddy
+fi
+
+# 4. Pastikan kepemilikan & jalankan ulang layanan Caddy
+chown root:root /usr/bin/caddy
+systemctl daemon-reload
+systemctl start caddy
+
+# 5. Verifikasi versi dan modul rate_limit terpasang
+caddy version
+caddy list-modules | grep -E "rate_limit|ratelimit"
 
 APP_DIR="$(pwd)"
 
