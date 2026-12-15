@@ -1,0 +1,3 @@
+./pocketbase migrate up
+
+./pocketbase migrate collections
