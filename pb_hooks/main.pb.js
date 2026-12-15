@@ -105,7 +105,7 @@ routerAdd("GET", "/api/public/summary", (e) => {
     });
 });
 
-// 4. LOGIN PASSWORDLESS WA - TAHAP 1: REQUEST MAGIC LINK
+// 4. LOGIN PASSWORDLESS WA - TAHAP 1: REQUEST MAGIC LINK (DENGAN ANTI-SPAM)
 routerAdd("POST", "/api/wa-auth/request", (e) => {
     const data = new DynamicModel({ phone: "" });
     e.bindBody(data);
@@ -115,8 +115,56 @@ routerAdd("POST", "/api/wa-auth/request", (e) => {
         return e.json(400, { error: "Format nomor WhatsApp tidak valid" });
     }
 
+    // --- ANTI-SPAM 1: COOLDOWN 60 DETIK PER NOMOR ---
+    // Pastikan collection 'wa_tokens' memiliki field 'created' (Autodate bawaan PocketBase)
+    const oneMinuteAgo = new Date(Date.now() - 60 * 1000)
+        .toISOString()
+        .replace("T", " ");
+
+    const recentTokens = $app.findRecordsByFilter(
+        "wa_tokens",
+        "phone = {:phone} && created >= {:since}",
+        "-created",
+        1,
+        0,
+        { phone: phone, since: oneMinuteAgo }
+    );
+
+    if (recentTokens.length > 0) {
+        // Hitung sisa detik tunggu untuk ditampilkan ke pengguna
+        const lastCreated = new Date(recentTokens[0].getString("created")).getTime();
+        const waitSeconds = Math.max(1, Math.ceil((lastCreated + 60000 - Date.now()) / 1000));
+
+        return e.json(429, {
+            error: `Terlalu banyak permintaan. Silakan tunggu ${waitSeconds} detik lagi.`,
+            retry_after: waitSeconds
+        });
+    }
+
+    // --- ANTI-SPAM 2: MAKSIMAL 5 PERMINTAAN PER JAM PER NOMOR ---
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
+        .toISOString()
+        .replace("T", " ");
+
+    const hourlyTokens = $app.findRecordsByFilter(
+        "wa_tokens",
+        "phone = {:phone} && created >= {:since}",
+        "-created",
+        5,
+        0,
+        { phone: phone, since: oneHourAgo }
+    );
+
+    if (hourlyTokens.length >= 5) {
+        return e.json(429, {
+            error: "Batas permintaan verifikasi per jam tercapai. Coba lagi dalam 1 jam.",
+            retry_after: 3600
+        });
+    }
+
+    // --- PROSES BUAT & KIRIM TOKEN ---
     const token = $security.randomString(32);
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString(); // Berlaku 5 menit
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
     const collection = $app.findCollectionByNameOrId("wa_tokens");
     const record = new Record(collection);
@@ -127,7 +175,6 @@ routerAdd("POST", "/api/wa-auth/request", (e) => {
     $app.save(record);
 
     const appUrl = $os.getenv("APP_URL") || "https://domain.ext";
-    // Gunakan hash atau query param sesuai router.js SPA kamu
     const verifyUrl = `${appUrl}/#/verify-wa?token=${token}`;
 
     try {
@@ -135,8 +182,13 @@ routerAdd("POST", "/api/wa-auth/request", (e) => {
             phone,
             `Assalamu'alaikum,\n\nKetuk tautan berikut untuk masuk ke akun *SIZISNUR* Anda (berlaku 5 menit):\n${verifyUrl}\n\nAbaikan pesan ini jika Anda tidak meminta akses masuk.`
         );
-        return e.json(200, { message: "Tautan masuk telah dikirim ke WhatsApp Anda" });
+        return e.json(200, {
+            message: "Tautan masuk telah dikirim ke WhatsApp Anda",
+            retry_after: 60
+        });
     } catch (err) {
+        // Hapus token jika gagal terkirim agar user tidak terkunci selama 60 detik
+        $app.delete(record);
         $app.logger().error("Gagal kirim Magic Link WA", "error", err, "phone", phone);
         return e.json(500, { error: "Gagal mengirim pesan WhatsApp" });
     }
