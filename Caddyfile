@@ -1,7 +1,21 @@
 {$APP_DOMAIN} {
     encode zstd gzip
 
-    # Lindungi halaman Admin PocketBase dari akses publik/brute-force
+    # Pastikan unggahan image / dokumen (hingga 20MB) tidak ditolak
+    request_body {
+        max_size 20MB
+    }
+
+    # Perlindungan header standar
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Lindungi halaman Admin PocketBase (/_/) dari akses publik/brute-force
     handle /_/* {
         basic_auth {
             {$ADMIN_BASIC_USER} {$ADMIN_BASIC_PASS_HASH}
@@ -9,6 +23,6 @@
         reverse_proxy 127.0.0.1:8090
     }
 
-    # Teruskan semua trafik aplikasi & API ke PocketBase
+    # Teruskan semua trafik aplikasi & API ke PocketBase (SPA frontend + REST API + Dashboard)
     reverse_proxy 127.0.0.1:8090
 }
