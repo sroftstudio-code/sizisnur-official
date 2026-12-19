@@ -1,7 +1,7 @@
 // <reference path="../pb_data/types.d.ts" />
 
 migrate((app) => {
-    // 1. BUAT COLLECTION 'wa_tokens' UNTUK MAGIC LINK & RATE LIMITER
+    // 1. BUAT COLLECTION 'wa_tokens' UNTUK MAGIC LINK & RATE LIMITER (Sesuai struktur authOtpChallenges)
     let waTokens;
     try {
         waTokens = app.findCollectionByNameOrId("wa_tokens");
@@ -17,11 +17,24 @@ migrate((app) => {
             deleteRule: null,
             fields: [
                 {
+                    name: "flowId",
+                    type: "text",
+                    required: false,
+                    max: 64
+                },
+                {
+                    name: "purpose",
+                    type: "select",
+                    required: false,
+                    maxSelect: 1,
+                    values: ["register-muzakki", "login", "reset-password", "verify-contact"]
+                },
+                {
                     name: "phone",
                     type: "text",
                     required: true,
-                    min: 10,
-                    max: 20
+                    min: 9,  // Disesuaikan karena ada nomor 10 digit di persons (misal: 0818283015)
+                    max: 25
                 },
                 {
                     name: "token",
@@ -35,9 +48,20 @@ migrate((app) => {
                     type: "bool"
                 },
                 {
+                    name: "attempts",
+                    type: "number",
+                    min: 0,
+                    max: 10
+                },
+                {
                     name: "expires_at",
                     type: "date",
                     required: true
+                },
+                {
+                    name: "verified_at",
+                    type: "date",
+                    required: false
                 },
                 {
                     name: "created",
@@ -54,28 +78,100 @@ migrate((app) => {
         app.save(waTokens);
     }
 
-    // 2. TAMBAHKAN FIELD 'phone' & 'role' PADA COLLECTION 'users'
+    // 2. SESUAIKAN FIELD PADA COLLECTION 'users' AGAR COCOK DENGAN SCHEMA SIZISNUR
     const users = app.findCollectionByNameOrId("users");
 
+    // Field 'phone' (min: 9 karena beberapa nomor di data memiliki 10 digit atau berawalan 65...)
     if (!users.fields.getByName("phone")) {
         users.fields.add(new TextField({
             name: "phone",
             required: false,
-            min: 10,
-            max: 20
+            min: 9,
+            max: 25
         }));
     }
 
+    // Field 'role' (Kapitalisasi & daftar lengkap sesuai data.users di backup.json)
     if (!users.fields.getByName("role")) {
         users.fields.add(new SelectField({
             name: "role",
             required: false,
             maxSelect: 1,
-            values: ["muzakki", "amil", "mustahik", "pengurus", "admin"]
+            values: [
+                "Admin",
+                "Pengurus",
+                "Amil",
+                "Operator",
+                "Bendahara",
+                "Relawan",
+                "Muzakki",
+                "Mustahik"
+            ]
         }));
     }
 
-    // Tambahkan unique index pada kolom phone di tabel users (mengizinkan kosong/null jika login OAuth2)
+    // Field tambahan dari entitas 'users' di backup.json untuk konsistensi profil & multi-tenant
+    if (!users.fields.getByName("tenantId")) {
+        users.fields.add(new TextField({
+            name: "tenantId",
+            required: false,
+            max: 64
+        }));
+    }
+
+    if (!users.fields.getByName("callName")) {
+        users.fields.add(new TextField({
+            name: "callName",
+            required: false,
+            max: 100
+        }));
+    }
+
+    if (!users.fields.getByName("address")) {
+        users.fields.add(new TextField({
+            name: "address",
+            required: false,
+            max: 500
+        }));
+    }
+
+    if (!users.fields.getByName("personId")) {
+        users.fields.add(new TextField({
+            name: "personId",
+            required: false,
+            max: 64
+        }));
+    }
+
+    if (!users.fields.getByName("accountId")) {
+        users.fields.add(new TextField({
+            name: "accountId",
+            required: false,
+            max: 64
+        }));
+    }
+
+    if (!users.fields.getByName("photoUrl")) {
+        users.fields.add(new URLField({
+            name: "photoUrl",
+            required: false
+        }));
+    }
+
+    if (!users.fields.getByName("phoneVerifiedAt")) {
+        users.fields.add(new DateField({
+            name: "phoneVerifiedAt",
+            required: false
+        }));
+    }
+
+    if (!users.fields.getByName("active")) {
+        users.fields.add(new BoolField({
+            name: "active"
+        }));
+    }
+
+    // Tambahkan unique index pada kolom phone di tabel users (mengizinkan kosong/null jika registrasi via email/OAuth2)
     const hasPhoneIndex = users.indexes.some((idx) => idx.includes("idx_users_phone_unique"));
     if (!hasPhoneIndex) {
         users.indexes.push(
@@ -94,8 +190,23 @@ migrate((app) => {
 
     try {
         const users = app.findCollectionByNameOrId("users");
-        users.fields.removeByName("phone");
-        users.fields.removeByName("role");
+        const addedFields = [
+            "phone",
+            "role",
+            "tenantId",
+            "callName",
+            "address",
+            "personId",
+            "accountId",
+            "photoUrl",
+            "phoneVerifiedAt",
+            "active"
+        ];
+        addedFields.forEach((fieldName) => {
+            if (users.fields.getByName(fieldName)) {
+                users.fields.removeByName(fieldName);
+            }
+        });
         users.indexes = users.indexes.filter((idx) => !idx.includes("idx_users_phone_unique"));
         app.save(users);
     } catch (_) {}
