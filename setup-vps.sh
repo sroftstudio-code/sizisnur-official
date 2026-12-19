@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
 PB_VERSION="0.25.2"
 GOWA_VERSION="v6.2.1" # Sesuaikan dengan tag rilis terbaru di GitHub aldinokemal/go-whatsapp-web-multidevice
+
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
 
 echo "=== 1. Membuat Swap 1GB sebagai pengaman RAM VPS ==="
 if [ ! -f /swapfile ]; then
@@ -32,9 +35,6 @@ case "$ARCH" in
 esac
 
 # 3. Unduh binary Caddy kustom dengan modul rate_limit dari server resmi Caddy
-TMP_DIR=$(mktemp -d)
-trap 'rm -rf "$TMP_DIR"' EXIT
-
 DOWNLOAD_URL="https://caddyserver.com/api/download?os=linux&arch=${ARCH}&p=github.com%2Fmholt%2Fcaddy-rate-limit"
 curl -fSL "$DOWNLOAD_URL" -o "$TMP_DIR/caddy_custom"
 
@@ -60,22 +60,38 @@ systemctl start caddy
 
 # 5. Verifikasi versi dan modul rate_limit terpasang
 caddy version
-caddy list-modules | grep -E "rate_limit|ratelimit"
+caddy list-modules | grep -E "rate_limit|ratelimit" || true
 
 APP_DIR="$(pwd)"
 
 echo "=== 3. Download PocketBase v${PB_VERSION} ==="
-curl -fL "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip" -o pb.zip
-unzip -o pb.zip pocketbase
-rm pb.zip
-chmod +x pocketbase
+PB_URL="https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_${ARCH}.zip"
+curl -fSL "$PB_URL" -o "$TMP_DIR/pb.zip"
+unzip -qo "$TMP_DIR/pb.zip" pocketbase -d "$APP_DIR"
+chmod +x "${APP_DIR}/pocketbase"
 
 echo "=== 4. Download GOWA (WhatsApp Gateway) ==="
 mkdir -p "${APP_DIR}/gowa"
-curl -fL "https://github.com{GOWA_VERSION}/whatsapp-linux-amd64.tar.gz" -o gowa.tar.gz
-tar -xzf gowa.tar.gz -C "${APP_DIR}/gowa"
-rm gowa.tar.gz
-chmod +x "${APP_DIR}/gowa/whatsapp-linux-amd64"
+GOWA_VER_NUM="${GOWA_VERSION#v}"
+GOWA_ZIP_URL="https://github.com/aldinokemal/go-whatsapp-web-multidevice/releases/download/${GOWA_VERSION}/whatsapp_${GOWA_VER_NUM}_linux_${ARCH}.zip"
+GOWA_TGZ_URL="https://github.com/aldinokemal/go-whatsapp-web-multidevice/releases/download/${GOWA_VERSION}/whatsapp-linux-${ARCH}.tar.gz"
+
+if curl -fsSL "$GOWA_ZIP_URL" -o "$TMP_DIR/gowa.zip"; then
+  unzip -qo "$TMP_DIR/gowa.zip" -d "${APP_DIR}/gowa"
+elif curl -fsSL "$GOWA_TGZ_URL" -o "$TMP_DIR/gowa.tar.gz"; then
+  tar -xzf "$TMP_DIR/gowa.tar.gz" -C "${APP_DIR}/gowa"
+else
+  echo "Gagal mengunduh aset GOWA untuk versi ${GOWA_VERSION} (${ARCH}). Periksa nama file di halaman Releases GitHub."
+  exit 1
+fi
+
+GOWA_BIN=$(find "${APP_DIR}/gowa" -maxdepth 1 -type f \( -name "whatsapp*" -o -name "go-whatsapp*" \) ! -name "*.zip" ! -name "*.tar.gz" ! -name "*.db*" | head -n 1)
+if [ -z "$GOWA_BIN" ]; then
+  echo "Binary GOWA tidak ditemukan di dalam ${APP_DIR}/gowa"
+  exit 1
+fi
+chmod +x "$GOWA_BIN"
+ln -sf "$GOWA_BIN" "${APP_DIR}/gowa/whatsapp-linux-amd64"
 
 echo "=== 5. Membuat Systemd Service GOWA ==="
 cat <<EOF > /etc/systemd/system/gowa.service
@@ -87,8 +103,8 @@ After=network.target
 Type=simple
 User=root
 WorkingDirectory=${APP_DIR}/gowa
-EnvironmentFile=${APP_DIR}/.env
-ExecStart=/bin/sh -c '${APP_DIR}/gowa/whatsapp-linux-amd64 rest --port=3000 --basic-auth=\${GOWA_BASIC_USER}:\${GOWA_BASIC_PASS} --chat-storage=false'
+EnvironmentFile=-${APP_DIR}/.env
+ExecStart=${APP_DIR}/gowa/whatsapp-linux-amd64 rest --port=3000 --basic-auth=\${GOWA_BASIC_USER}:\${GOWA_BASIC_PASS} --chat-storage=false
 Restart=always
 RestartSec=3
 
@@ -101,12 +117,13 @@ cat <<EOF > /etc/systemd/system/pocketbase.service
 [Unit]
 Description=SIZISNUR PocketBase Service
 After=network.target gowa.service
+Wants=gowa.service
 
 [Service]
 Type=simple
 User=root
 WorkingDirectory=${APP_DIR}
-EnvironmentFile=${APP_DIR}/.env
+EnvironmentFile=-${APP_DIR}/.env
 ExecStart=${APP_DIR}/pocketbase serve --http=127.0.0.1:8090
 Restart=always
 RestartSec=3
@@ -117,4 +134,4 @@ EOF
 
 systemctl daemon-reload
 systemctl enable gowa pocketbase
-echo "Setup selesai! Salin .env.example ke .env, isi kredensial, lalu jalankan: systemctl start gowa pocketbase"
+echo "Setup selesai! Pastikan ${APP_DIR}/.env sudah dibuat dan diisi kredensialnya, lalu jalankan: systemctl start gowa pocketbase"
