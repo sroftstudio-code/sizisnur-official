@@ -211,3 +211,59 @@ migrate((app) => {
         app.save(users);
     } catch (_) {}
 });
+
+migrate((app) => {
+    // 1. COLLECTION: wa_outbox (Antrean Pesan Outbound Terkontrol)
+    const waOutbox = new Collection({
+        name: "wa_outbox",
+        type: "base",
+        listRule: null, viewRule: null, createRule: null, updateRule: null, deleteRule: null,
+        fields: [
+            { name: "phone", type: "text", required: true },
+            { name: "category", type: "select", values: ["transaksi", "kartu_muzakki", "mustahik_confirm", "ramadhan_15"], maxSelect: 1 },
+            { name: "message", type: "text", required: true },
+            { name: "media_url", type: "url", required: false }, // Untuk file kartu/kwitansi
+            { name: "status", type: "select", values: ["pending", "sent", "failed"], maxSelect: 1 },
+            { name: "scheduled_at", type: "date", required: true },
+            { name: "sent_at", type: "date", required: false },
+            { name: "error_log", type: "text", required: false }
+        ],
+        indexes: [
+            "CREATE INDEX idx_wa_outbox_queue ON wa_outbox (status, category, scheduled_at)"
+        ]
+    });
+    app.save(waOutbox);
+
+    // 2. COLLECTION: mustahik_verifications (Handshake 2 Tahap Admin <-> Mustahik)
+    const mustahikVerif = new Collection({
+        name: "mustahik_verifications",
+        type: "base",
+        listRule: null, viewRule: null, createRule: null, updateRule: null, deleteRule: null,
+        fields: [
+            { name: "mustahik_id", type: "text", required: true },
+            { name: "tenant_id", type: "text", required: true },
+            { name: "phone", type: "text", required: true },
+            { name: "admin_pin", type: "text", required: true }, // 6 digit tampil di layar Admin
+            { name: "url_token", type: "text", required: true }, // Token unik untuk link web
+            { name: "step", type: "select", values: ["waiting_wa_reply", "waiting_pin_input", "completed", "expired"], maxSelect: 1 },
+            { name: "expires_at", type: "date", required: true }
+        ]
+    });
+    app.save(mustahikVerif);
+
+    // 3. COLLECTION: ramadhan_campaigns (Pengunci Idempotency 1x Per Periode Ramadhan)
+    const ramadhanCamp = new Collection({
+        name: "ramadhan_campaigns",
+        type: "base",
+        listRule: null, viewRule: null, createRule: null, updateRule: null, deleteRule: null,
+        fields: [
+            { name: "hijri_year", type: "text", required: true }, // Misal: "1448H"
+            { name: "triggered_by", type: "select", values: ["admin_manual", "system_auto_15"], maxSelect: 1 },
+            { name: "total_queued", type: "number" }
+        ],
+        indexes: [
+            "CREATE UNIQUE INDEX idx_ramadhan_year ON ramadhan_campaigns (hijri_year)"
+        ]
+    });
+    app.save(ramadhanCamp);
+});

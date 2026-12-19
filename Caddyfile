@@ -52,4 +52,21 @@
     handle {
         reverse_proxy 127.0.0.1:8090
     }
+
+    # Blokir akses publik ke endpoint webhook internal (hanya GOWA lokal yang boleh akses via 127.0.0.1:8090)
+    handle /api/wa-webhook {
+        respond 403
+    }
+
+    # Rate limit untuk input PIN Mustahik agar tidak di-brute-force
+    handle /api/public/mustahik/confirm-pin {
+        rate_limit {
+            zone mustahik_pin {
+                key {remote_host}
+                events 5
+                window 5m
+            }
+        }
+        reverse_proxy 127.0.0.1:8090
+    }
 }
