@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PB_VERSION="0.25.2"
-GOWA_VERSION="v6.2.1" # Sesuaikan dengan tag rilis terbaru di GitHub aldinokemal/go-whatsapp-web-multidevice
+PB_VERSION="0.40.6"
+GOWA_VERSION="v10.7.0" # Sesuaikan dengan tag rilis terbaru di GitHub aldinokemal/go-whatsapp-web-multidevice
 
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
