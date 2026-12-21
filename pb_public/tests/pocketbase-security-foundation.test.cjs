@@ -116,8 +116,22 @@ test('tenant membership migration creates locked tenant, membership, and audit c
   class Field {
     constructor(options) { Object.assign(this, options) }
   }
+  function makeFields(items = []) {
+    const fields = [...items]
+    fields.getByName = (name) => fields.find((field) => field.name === name) || null
+    fields.add = (field) => fields.push(field)
+    fields.removeByName = (name) => {
+      const index = fields.findIndex((field) => field.name === name)
+      if (index >= 0) fields.splice(index, 1)
+    }
+    return fields
+  }
   class Collection {
-    constructor(options) { Object.assign(this, options) }
+    constructor(options) {
+      Object.assign(this, options)
+      this.fields = makeFields(options.fields || [])
+      this.indexes = [...(options.indexes || [])]
+    }
   }
   const context = {
     Collection,
@@ -133,13 +147,21 @@ test('tenant membership migration creates locked tenant, membership, and audit c
 
   const saved = new Map()
   const deleted = []
+  const saveSnapshots = []
   const app = {
     findCollectionByNameOrId(name) {
       if (name === 'users') return { id: 'users_collection_id', name: 'users' }
       if (saved.has(name)) return saved.get(name)
       throw new Error(`missing collection: ${name}`)
     },
-    save(collection) { saved.set(collection.name, collection) },
+    save(collection) {
+      saveSnapshots.push({
+        name: collection.name,
+        fieldNames: collection.fields.map((field) => field.name),
+        indexes: [...(collection.indexes || [])],
+      })
+      saved.set(collection.name, collection)
+    },
     delete(collection) { deleted.push(collection.name); saved.delete(collection.name) },
   }
 
@@ -157,7 +179,11 @@ test('tenant membership migration creates locked tenant, membership, and audit c
   assert.equal(tenants.updateRule, null)
   assert.equal(tenants.deleteRule, null)
   assert.ok(tenants.fields.some((field) => field.name === 'slug'))
+  assert.ok(tenants.fields.every((field) => typeof field.type === 'string'))
   assert.ok(tenants.indexes.some((index) => index.includes('UNIQUE') && index.includes('slug')))
+  const tenantsSaves = saveSnapshots.filter((snapshot) => snapshot.name === 'tenants')
+  assert.equal(tenantsSaves[0].indexes.length, 0, 'tenant fields are saved before indexes')
+  assert.equal(tenantsSaves.at(-1).indexes.length, 2)
 
   const memberships = saved.get('tenant_memberships')
   const roles = memberships.fields.find((field) => field.name === 'role')
@@ -168,16 +194,118 @@ test('tenant membership migration creates locked tenant, membership, and audit c
   assert.equal(memberships.updateRule, null)
   assert.equal(memberships.deleteRule, null)
   assert.equal(memberships.fields.find((field) => field.name === 'user').collectionId, 'users_collection_id')
+  assert.ok(memberships.fields.every((field) => typeof field.type === 'string'))
   assert.ok(memberships.indexes.some((index) => index.includes('UNIQUE') && index.includes('"user", "tenant"')))
+  const membershipsSaves = saveSnapshots.filter((snapshot) => snapshot.name === 'tenant_memberships')
+  assert.equal(membershipsSaves[0].indexes.length, 0, 'membership fields are saved before indexes')
+  assert.equal(membershipsSaves.at(-1).indexes.length, 3)
 
   const audit = saved.get('security_audit_events')
   assert.equal(audit.createRule, null)
   assert.equal(audit.updateRule, null)
   assert.equal(audit.deleteRule, null)
   assert.ok(audit.fields.some((field) => field.name === 'metadata'))
+  assert.ok(audit.fields.every((field) => typeof field.type === 'string'))
+  const auditSaves = saveSnapshots.filter((snapshot) => snapshot.name === 'security_audit_events')
+  assert.equal(auditSaves[0].indexes.length, 0, 'audit fields are saved before indexes')
+  assert.equal(auditSaves.at(-1).indexes.length, 2)
 
   down(app)
   assert.deepEqual(deleted, ['security_audit_events', 'tenant_memberships', 'tenants'])
+})
+
+
+test('WhatsApp migration persists plain field schemas before applying indexes', () => {
+  const source = read('pb_migrations/1735000000_init_wa_auth.js')
+  let up
+  let down
+
+  function makeFields(items = []) {
+    const fields = [...items]
+    fields.getByName = (name) => fields.find((field) => field.name === name) || null
+    fields.add = (field) => fields.push(field)
+    fields.removeByName = (name) => {
+      const index = fields.findIndex((field) => field.name === name)
+      if (index >= 0) fields.splice(index, 1)
+    }
+    return fields
+  }
+  class Field {
+    constructor(options) { Object.assign(this, options) }
+  }
+  class Collection {
+    constructor(options) {
+      Object.assign(this, options)
+      this.fields = makeFields(options.fields || [])
+      this.indexes = [...(options.indexes || [])]
+    }
+  }
+
+  vm.runInNewContext(source, {
+    Collection,
+    TextField: Field,
+    SelectField: Field,
+    BoolField: Field,
+    NumberField: Field,
+    DateField: Field,
+    URLField: Field,
+    AutodateField: Field,
+    migrate(upFn, downFn) { up = upFn; down = downFn },
+  }, { filename: 'init_wa_auth.js' })
+
+  const users = {
+    id: 'users-collection',
+    name: 'users',
+    indexes: [],
+    fields: makeFields([]),
+  }
+  const saved = new Map([['users', users]])
+  const saveSnapshots = []
+  const app = {
+    findCollectionByNameOrId(name) {
+      if (!saved.has(name)) throw new Error(`missing collection: ${name}`)
+      return saved.get(name)
+    },
+    save(collection) {
+      saveSnapshots.push({
+        name: collection.name,
+        fieldNames: collection.fields.map((field) => field.name),
+        indexes: [...(collection.indexes || [])],
+      })
+      saved.set(collection.name, collection)
+    },
+    delete(collection) { saved.delete(collection.name) },
+  }
+
+  up(app)
+
+  for (const [name, requiredFields] of [
+    ['wa_tokens', ['flowId', 'purpose', 'phone', 'token', 'used', 'attempts', 'expires_at', 'verified_at', 'created']],
+    ['wa_outbox', ['phone', 'category', 'message', 'media_url', 'status', 'scheduled_at', 'sent_at', 'error_log', 'created', 'updated']],
+    ['mustahik_verifications', ['mustahik_id', 'tenant_id', 'phone', 'admin_pin', 'url_token', 'step', 'expires_at', 'created', 'updated']],
+    ['ramadhan_campaigns', ['hijri_year', 'triggered_by', 'total_queued', 'created']],
+  ]) {
+    const collection = saved.get(name)
+    assert.ok(collection, `${name} should be created`)
+    const fields = collection.fields.map((field) => field.name)
+    for (const fieldName of requiredFields) assert.ok(fields.includes(fieldName), `${name}.${fieldName} should exist`)
+    assert.ok(collection.indexes.length > 0, `${name} indexes should be applied`)
+    assert.ok(collection.fields.every((field) => typeof field.type === 'string'), `${name} uses plain schema field objects`)
+  }
+
+  const firstWaSave = saveSnapshots.find((snapshot) => snapshot.name === 'wa_tokens')
+  const lastWaSave = saveSnapshots.filter((snapshot) => snapshot.name === 'wa_tokens').at(-1)
+  assert.ok(firstWaSave.fieldNames.includes('token'))
+  assert.equal(firstWaSave.indexes.length, 0, 'fields are persisted before SQL indexes')
+  assert.equal(lastWaSave.indexes.length, 2, 'expected indexes are added after schema persistence')
+
+  assert.ok(users.fields.getByName('phone'), 'Auth users phone field is added')
+  assert.ok(users.fields.getByName('role'), 'Auth users role field is added')
+  assert.ok(users.indexes.some((index) => index.includes('idx_users_phone_unique')))
+
+  down(app)
+  assert.ok(saved.has('users'), 'rollback must preserve the Auth users collection')
+  assert.ok(!saved.has('wa_tokens'))
 })
 
 test('context routes are protected by PocketBase users authentication middleware', () => {

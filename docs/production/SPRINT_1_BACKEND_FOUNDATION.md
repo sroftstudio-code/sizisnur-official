@@ -147,3 +147,7 @@ Before deploying the migration:
 6. Decide and document the supported PocketBase version and upgrade/rollback procedure.
 
 PocketBase itself documents API Rules as record filters and documents its JavaScript migrations as transactional, but those framework guarantees do not replace SiZisNur-specific runtime and concurrency testing.
+
+## Runtime migration follow-up (Windows test report)
+
+A Windows test report recorded 128/128 automated tests passing but a PocketBase fresh-database migration failure in `1735000000_init_wa_auth.js`: SQLite could not find `token` and `phone` while creating `wa_tokens` indexes. The collection creation migrations were subsequently hardened to use plain field schema objects, save and verify fields first, and apply indexes in a second save. See `SPRINT_1_RUNTIME_MIGRATION_FIX.md` for the retest procedure. Actual PocketBase runtime validation is still pending; Node-based migration contract tests are not equivalent to a live PocketBase migration.

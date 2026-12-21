@@ -1,43 +1,90 @@
 // <reference path="../pb_data/types.d.ts" />
 
-migrate((app) => {
-    // 1. BUAT COLLECTION 'wa_tokens' UNTUK MAGIC LINK & RATE LIMITER
+// Create a collection from plain field schema objects, persist it first, then
+// add indexes in a second save. This follows PocketBase's collection creation
+// contract and makes missing-field failures explicit before SQLite index SQL.
+function sizisnurEnsureBaseCollection(app, config) {
+    let collection;
     try {
-        app.findCollectionByNameOrId("wa_tokens");
+        collection = app.findCollectionByNameOrId(config.name);
     } catch (_) {
-        const waTokens = new Collection({
-            name: "wa_tokens",
+        collection = new Collection({
+            name: config.name,
             type: "base",
             listRule: null,
             viewRule: null,
             createRule: null,
             updateRule: null,
             deleteRule: null,
-            fields: [
-                new TextField({ name: "flowId", required: false, max: 64 }),
-                new SelectField({
-                    name: "purpose",
-                    required: false,
-                    maxSelect: 1,
-                    values: ["register-muzakki", "login", "reset-password", "verify-contact"]
-                }),
-                new TextField({ name: "phone", required: true, min: 9, max: 25 }),
-                new TextField({ name: "token", required: true, min: 16, max: 64 }),
-                new BoolField({ name: "used" }),
-                new NumberField({ name: "attempts", min: 0, max: 10 }),
-                new DateField({ name: "expires_at", required: true }),
-                new DateField({ name: "verified_at", required: false }),
-                new AutodateField({ name: "created", onCreate: true, onUpdate: false })
-            ],
-            indexes: [
-                "CREATE UNIQUE INDEX idx_wa_tokens_token ON wa_tokens (token)",
-                "CREATE INDEX idx_wa_tokens_phone_created ON wa_tokens (phone, created)"
-            ]
+            fields: config.fields,
+            indexes: []
         });
-        app.save(waTokens);
+        app.save(collection);
+        collection = app.findCollectionByNameOrId(config.name);
     }
 
-    // 2. SESUAIKAN FIELD PADA COLLECTION 'users'
+    const missingFields = config.fields
+        .map((field) => field.name)
+        .filter((fieldName) => !collection.fields.getByName(fieldName));
+
+    if (missingFields.length) {
+        throw new Error(
+            'Collection "' + config.name + '" exists but is missing required fields: ' +
+            missingFields.join(", ") + ". Manual schema review is required."
+        );
+    }
+
+    const existingIndexes = collection.indexes || [];
+    let indexesChanged = false;
+    for (const indexSql of config.indexes || []) {
+        const indexName = indexSql.match(/INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s]+)/i);
+        const name = indexName ? indexName[1] : "";
+        if (!name || !existingIndexes.some((existing) => existing.includes(name))) {
+            existingIndexes.push(indexSql);
+            indexesChanged = true;
+        }
+    }
+
+    if (indexesChanged) {
+        collection.indexes = existingIndexes;
+        app.save(collection);
+    }
+
+    return collection;
+}
+
+migrate((app) => {
+    // 1. COLLECTION 'wa_tokens' UNTUK MAGIC LINK & RATE LIMITER.
+    // Fields are declared as PocketBase schema objects; indexes are added only
+    // after the collection and its columns have been persisted.
+    sizisnurEnsureBaseCollection(app, {
+        name: "wa_tokens",
+        fields: [
+            { type: "text", name: "flowId", required: false, max: 64 },
+            {
+                type: "select",
+                name: "purpose",
+                required: false,
+                maxSelect: 1,
+                values: ["register-muzakki", "login", "reset-password", "verify-contact"]
+            },
+            { type: "text", name: "phone", required: true, min: 9, max: 25 },
+            { type: "text", name: "token", required: true, min: 16, max: 64 },
+            { type: "bool", name: "used" },
+            { type: "number", name: "attempts", min: 0, max: 10 },
+            { type: "date", name: "expires_at", required: true },
+            { type: "date", name: "verified_at", required: false },
+            { type: "autodate", name: "created", onCreate: true, onUpdate: false }
+        ],
+        indexes: [
+            "CREATE UNIQUE INDEX idx_wa_tokens_token ON wa_tokens (token)",
+            "CREATE INDEX idx_wa_tokens_phone_created ON wa_tokens (phone, created)"
+        ]
+    });
+
+    // 2. SESUAIKAN FIELD PADA COLLECTION 'users'. These fields are added to an
+    // existing Auth collection, so PocketBase's typed Field constructors are
+    // intentionally used with FieldsList.add().
     const users = app.findCollectionByNameOrId("users");
 
     if (!users.fields.getByName("phone")) {
@@ -94,112 +141,85 @@ migrate((app) => {
     app.save(users);
 
     // 3. COLLECTION: wa_outbox
-    try {
-        app.findCollectionByNameOrId("wa_outbox");
-    } catch (_) {
-        const waOutbox = new Collection({
-            name: "wa_outbox",
-            type: "base",
-            listRule: null,
-            viewRule: null,
-            createRule: null,
-            updateRule: null,
-            deleteRule: null,
-            fields: [
-                new TextField({ name: "phone", required: true, min: 9, max: 25 }),
-                new SelectField({
-                    name: "category",
-                    required: true,
-                    maxSelect: 1,
-                    values: ["transaksi", "kartu_muzakki", "mustahik_confirm", "ramadhan_15"]
-                }),
-                new TextField({ name: "message", required: true }),
-                new URLField({ name: "media_url", required: false }),
-                new SelectField({
-                    name: "status",
-                    required: true,
-                    maxSelect: 1,
-                    values: ["pending", "sent", "failed"]
-                }),
-                new DateField({ name: "scheduled_at", required: true }),
-                new DateField({ name: "sent_at", required: false }),
-                new TextField({ name: "error_log", required: false }),
-                new AutodateField({ name: "created", onCreate: true, onUpdate: false }),
-                new AutodateField({ name: "updated", onCreate: true, onUpdate: true })
-            ],
-            indexes: [
-                "CREATE INDEX idx_wa_outbox_queue ON wa_outbox (status, category, scheduled_at)"
-            ]
-        });
-        app.save(waOutbox);
-    }
+    sizisnurEnsureBaseCollection(app, {
+        name: "wa_outbox",
+        fields: [
+            { type: "text", name: "phone", required: true, min: 9, max: 25 },
+            {
+                type: "select",
+                name: "category",
+                required: true,
+                maxSelect: 1,
+                values: ["transaksi", "kartu_muzakki", "mustahik_confirm", "ramadhan_15"]
+            },
+            { type: "text", name: "message", required: true },
+            { type: "url", name: "media_url", required: false },
+            {
+                type: "select",
+                name: "status",
+                required: true,
+                maxSelect: 1,
+                values: ["pending", "sent", "failed"]
+            },
+            { type: "date", name: "scheduled_at", required: true },
+            { type: "date", name: "sent_at", required: false },
+            { type: "text", name: "error_log", required: false },
+            { type: "autodate", name: "created", onCreate: true, onUpdate: false },
+            { type: "autodate", name: "updated", onCreate: true, onUpdate: true }
+        ],
+        indexes: [
+            "CREATE INDEX idx_wa_outbox_queue ON wa_outbox (status, category, scheduled_at)"
+        ]
+    });
 
     // 4. COLLECTION: mustahik_verifications
-    try {
-        app.findCollectionByNameOrId("mustahik_verifications");
-    } catch (_) {
-        const mustahikVerif = new Collection({
-            name: "mustahik_verifications",
-            type: "base",
-            listRule: null,
-            viewRule: null,
-            createRule: null,
-            updateRule: null,
-            deleteRule: null,
-            fields: [
-                new TextField({ name: "mustahik_id", required: true, max: 64 }),
-                new TextField({ name: "tenant_id", required: true, max: 64 }),
-                new TextField({ name: "phone", required: true, min: 9, max: 25 }),
-                new TextField({ name: "admin_pin", required: true, min: 4, max: 12 }),
-                new TextField({ name: "url_token", required: true, min: 16, max: 128 }),
-                new SelectField({
-                    name: "step",
-                    required: true,
-                    maxSelect: 1,
-                    values: ["waiting_wa_reply", "waiting_pin_input", "completed", "expired"]
-                }),
-                new DateField({ name: "expires_at", required: true }),
-                new AutodateField({ name: "created", onCreate: true, onUpdate: false }),
-                new AutodateField({ name: "updated", onCreate: true, onUpdate: true })
-            ],
-            indexes: [
-                "CREATE UNIQUE INDEX idx_mustahik_verif_token ON mustahik_verifications (url_token)",
-                "CREATE INDEX idx_mustahik_verif_phone_step ON mustahik_verifications (phone, step)"
-            ]
-        });
-        app.save(mustahikVerif);
-    }
+    sizisnurEnsureBaseCollection(app, {
+        name: "mustahik_verifications",
+        fields: [
+            { type: "text", name: "mustahik_id", required: true, max: 64 },
+            { type: "text", name: "tenant_id", required: true, max: 64 },
+            { type: "text", name: "phone", required: true, min: 9, max: 25 },
+            { type: "text", name: "admin_pin", required: true, min: 4, max: 12 },
+            { type: "text", name: "url_token", required: true, min: 16, max: 128 },
+            {
+                type: "select",
+                name: "step",
+                required: true,
+                maxSelect: 1,
+                values: ["waiting_wa_reply", "waiting_pin_input", "completed", "expired"]
+            },
+            { type: "date", name: "expires_at", required: true },
+            { type: "autodate", name: "created", onCreate: true, onUpdate: false },
+            { type: "autodate", name: "updated", onCreate: true, onUpdate: true }
+        ],
+        indexes: [
+            "CREATE UNIQUE INDEX idx_mustahik_verif_token ON mustahik_verifications (url_token)",
+            "CREATE INDEX idx_mustahik_verif_phone_step ON mustahik_verifications (phone, step)"
+        ]
+    });
 
     // 5. COLLECTION: ramadhan_campaigns
-    try {
-        app.findCollectionByNameOrId("ramadhan_campaigns");
-    } catch (_) {
-        const ramadhanCamp = new Collection({
-            name: "ramadhan_campaigns",
-            type: "base",
-            listRule: null,
-            viewRule: null,
-            createRule: null,
-            updateRule: null,
-            deleteRule: null,
-            fields: [
-                new TextField({ name: "hijri_year", required: true, max: 16 }),
-                new SelectField({
-                    name: "triggered_by",
-                    required: true,
-                    maxSelect: 1,
-                    values: ["admin_manual", "system_auto_15"]
-                }),
-                new NumberField({ name: "total_queued", min: 0 }),
-                new AutodateField({ name: "created", onCreate: true, onUpdate: false })
-            ],
-            indexes: [
-                "CREATE UNIQUE INDEX idx_ramadhan_year ON ramadhan_campaigns (hijri_year)"
-            ]
-        });
-        app.save(ramadhanCamp);
-    }
+    sizisnurEnsureBaseCollection(app, {
+        name: "ramadhan_campaigns",
+        fields: [
+            { type: "text", name: "hijri_year", required: true, max: 16 },
+            {
+                type: "select",
+                name: "triggered_by",
+                required: true,
+                maxSelect: 1,
+                values: ["admin_manual", "system_auto_15"]
+            },
+            { type: "number", name: "total_queued", min: 0 },
+            { type: "autodate", name: "created", onCreate: true, onUpdate: false }
+        ],
+        indexes: [
+            "CREATE UNIQUE INDEX idx_ramadhan_year ON ramadhan_campaigns (hijri_year)"
+        ]
+    });
 }, (app) => {
+    // Use only on disposable development databases. This rollback removes the
+    // collections managed by this migration, not the Auth users collection.
     for (const colName of ["ramadhan_campaigns", "mustahik_verifications", "wa_outbox", "wa_tokens"]) {
         try {
             const col = app.findCollectionByNameOrId(colName);
