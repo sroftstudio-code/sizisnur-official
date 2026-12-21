@@ -1,0 +1,9 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "!/{changelog,coming-soon}{,/**}",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+# Biarkan Netlify menyajikan /changelog/index.html secara langsung tanpa loop
+[[redirects]]
+  from = "/changelog"
+  to = "/changelog/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/coming-soon"
+  to = "/coming-soon/index.html"
+  status = 200
+
+# SPA fallback
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

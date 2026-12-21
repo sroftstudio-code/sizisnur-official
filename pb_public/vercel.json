@@ -1,0 +1,10 @@
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/((?!changelog(?:/|$))(?!coming-soon(?:/|$))(?!.*\\.).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

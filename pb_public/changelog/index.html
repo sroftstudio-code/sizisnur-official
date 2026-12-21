@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b7a4b">
+  <meta name="description" content="Riwayat pembaruan dan catatan pengembangan prototype SiZisNur, disajikan dalam timeline vertikal berdasarkan CHANGELOG.md.">
+  <title>Riwayat Pembaruan | SiZisNur</title>
+  <link rel="icon" href="/assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/changelog/changelog.css">
+</head>
+<body>
+  <div class="landing-page sn-changelog-page">
+    <header class="lp-nav lp-subpage-nav">
+      <div class="lp-container lp-nav-inner">
+        <a class="lp-brand" href="/" aria-label="SiZisNur — kembali ke beranda">
+          <img src="/assets/sizisnur-logo-mark.png" alt="Logo SiZisNur">
+          <span>SiZis<span class="lp-brand-accent">Nur</span><small>Platform Zakat, Infak &amp; Sedekah</small></span>
+        </a>
+        <nav class="sn-changelog-nav" aria-label="Navigasi halaman changelog">
+          <a class="lp-link-button" href="/">Kembali ke beranda</a>
+          <button class="lp-link-button sn-theme-toggle" id="theme-toggle" type="button" aria-label="Ubah tema tampilan">◐ Tema</button>
+          <a class="lp-btn lp-btn-small" href="/masuk">Masuk / Coba<span aria-hidden="true">↗</span></a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="lp-page-hero sn-changelog-hero">
+        <div class="lp-container">
+          <div class="sn-hero-copy" data-sn-aos="fade-up">
+            <span class="lp-section-kicker">CATATAN VERSI · CHANGELOG</span>
+            <h1>Perjalanan pengembangan, <span>tercatat dengan jelas.</span></h1>
+            <p>Jelajahi perubahan fitur, penyelarasan alur, peningkatan antarmuka, dan catatan teknis SiZisNur dari waktu ke waktu. Seluruh entri pada halaman ini bersumber langsung dari berkas <code>CHANGELOG.md</code>.</p>
+            <div class="sn-source-meta">
+              <span class="sn-source-dot" aria-hidden="true"></span>
+              <span id="source-updated">Memuat catatan pembaruan…</span>
+              <span class="sn-source-separator" aria-hidden="true">·</span>
+              <a href="/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Buka berkas sumber ↗</a>
+            </div>
+          </div>
+          <div class="sn-hero-mark" aria-hidden="true" data-sn-aos="fade-left" data-sn-delay="120">
+            <div class="sn-hero-orbit sn-hero-orbit-one"></div>
+            <div class="sn-hero-orbit sn-hero-orbit-two"></div>
+            <div class="sn-hero-emblem"><img src="/assets/sizisnur-logo-mark.png" alt=""><span>SN</span></div>
+            <span class="sn-hero-spark sn-hero-spark-one">✦</span>
+            <span class="sn-hero-spark sn-hero-spark-two">·</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="sn-changelog-content" aria-labelledby="timeline-heading">
+        <div class="lp-container">
+          <div class="sn-stats-grid" aria-label="Ringkasan riwayat pembaruan">
+            <article class="sn-stat-card" data-sn-aos="fade-up" data-sn-delay="0">
+              <span class="sn-stat-icon" aria-hidden="true">↻</span>
+              <div><strong id="entry-count">—</strong><span>Catatan pembaruan</span></div>
+            </article>
+            <article class="sn-stat-card" data-sn-aos="fade-up" data-sn-delay="80">
+              <span class="sn-stat-icon" aria-hidden="true">◷</span>
+              <div><strong id="latest-date">—</strong><span>Pembaruan terbaru</span></div>
+            </article>
+            <article class="sn-stat-card" data-sn-aos="fade-up" data-sn-delay="160">
+              <span class="sn-stat-icon" aria-hidden="true">⌁</span>
+              <div><strong id="history-range">—</strong><span>Rentang riwayat</span></div>
+            </article>
+          </div>
+
+          <div class="sn-timeline-heading" data-sn-aos="fade-up">
+            <div>
+              <span class="lp-section-kicker">LOG PENGEMBANGAN</span>
+              <h2 id="timeline-heading">Riwayat pembaruan SiZisNur</h2>
+              <p>Disusun dari catatan terbaru ke pembaruan terdahulu. Buka setiap simpul timeline untuk membaca rincian lengkapnya.</p>
+            </div>
+            <a class="sn-source-link" href="/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Lihat CHANGELOG.md <span aria-hidden="true">↗</span></a>
+          </div>
+
+          <div class="sn-timeline-tools" data-sn-aos="fade-up" data-sn-delay="60">
+            <label class="sn-search-wrap" for="changelog-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="changelog-search" type="search" autocomplete="off" placeholder="Cari fitur, tanggal, atau kata kunci…" aria-label="Cari catatan pembaruan">
+              <kbd>Ctrl K</kbd>
+            </label>
+            <button class="sn-expand-button" id="toggle-all" type="button" disabled>Perluas semua</button>
+            <span class="sn-result-count" id="result-count" role="status" aria-live="polite">Menyiapkan timeline…</span>
+          </div>
+
+          <div class="sn-load-state" id="load-state" role="status" aria-live="polite">
+            <span class="sn-loading-orbit" aria-hidden="true"></span>
+            <strong>Menyiapkan riwayat pembaruan</strong>
+            <p>Catatan sedang dibaca dari CHANGELOG.md.</p>
+          </div>
+          <div class="sn-timeline-track" id="changelog-timeline" aria-label="Timeline vertikal pembaruan SiZisNur"></div>
+          <div class="sn-empty-state" id="empty-state" hidden>
+            <span aria-hidden="true">⌕</span>
+            <strong>Belum ada catatan yang cocok.</strong>
+            <p>Coba kata kunci lain atau hapus teks pencarian.</p>
+          </div>
+          <div class="sn-changelog-note" data-sn-aos="fade-up">
+            <span aria-hidden="true">i</span>
+            <p>Catatan historis dipertahankan sesuai isi sumber. Perubahan yang lebih baru dapat memperbarui atau menggantikan keputusan yang tercatat pada entri sebelumnya; baca urutan tanggal dan konteks setiap entri sebelum menarik kesimpulan.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lp-footer sn-changelog-footer">
+      <div class="lp-container lp-footer-layout">
+        <div class="lp-footer-brand">
+          <div class="lp-brand lp-brand-footer"><img src="/assets/sizisnur-logo-mark.png" alt="Logo SiZisNur"><span>SiZis<span class="lp-brand-accent">Nur</span><small>Sistem Informasi Zakat, Infak &amp; Sedekah</small></span></div>
+          <p>SiZisNur merupakan prototype pengelolaan zakat, infak, dan sedekah untuk masjid dan komunitas. Catatan ini mendokumentasikan perjalanan pengembangannya.</p>
+        </div>
+        <div class="lp-footer-links"><strong>Jelajahi</strong><a href="/">Beranda</a><a href="/changelog" aria-current="page">Riwayat pembaruan</a></div>
+        <div class="lp-footer-links"><strong>Sumber catatan</strong><a href="/CHANGELOG.md" target="_blank" rel="noopener noreferrer">CHANGELOG.md ↗</a><a href="/README.md" target="_blank" rel="noopener noreferrer">Dokumentasi project ↗</a></div>
+        <div class="lp-footer-links"><strong>Prototype</strong><a href="/masuk">Masuk / Coba Demo</a></div>
+      </div>
+      <div class="lp-container lp-footer-bottom">
+        <span>© 2026 SiZisNur · Prototype dalam pengembangan</span>
+        <span>Belum menerima ZIS atau transaksi nyata.</span>
+      </div>
+    </footer>
+  </div>
+  <script src="/changelog/changelog.js" defer></script>
+</body>
+</html>

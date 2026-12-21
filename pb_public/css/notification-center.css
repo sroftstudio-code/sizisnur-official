@@ -1,0 +1,35 @@
+.notification-stats .card.stat { min-width: 0; }
+.notification-policy-card { border: 1px solid var(--border, #dce5df); }
+.notification-policy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.notification-policy-grid > div { padding: 14px; border: 1px solid var(--border, #dce5df); border-radius: 12px; background: var(--surface-soft, #f7faf8); }
+.notification-policy-grid b { display: block; margin-bottom: 7px; }
+.notification-policy-grid p { margin: 6px 0; }
+.notification-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+.notification-filter { border: 1px solid var(--border, #dce5df); border-radius: 999px; padding: 7px 12px; background: transparent; color: var(--text, #25352d); font: inherit; cursor: pointer; }
+.notification-filter.active { color: var(--primary, #0b7a4b); border-color: var(--primary, #0b7a4b); background: var(--surface-soft, #f0f7f3); font-weight: 700; }
+.notification-status, .notification-channel { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.notification-status.pending { color: #805b08; background: #fff5d7; }
+.notification-status.info { color: #175f91; background: #e4f3ff; }
+.notification-status.success { color: #176b42; background: #e2f5e9; }
+.notification-status.warning { color: #805b08; background: #fff5d7; }
+.notification-status.danger { color: #a22d32; background: #fde8e8; }
+.notification-status.muted { color: #68746d; background: #edf0ee; }
+.notification-channel.email { color: #265d85; background: #eaf4fb; }
+.notification-channel.whatsapp { color: #176b42; background: #e2f5e9; }
+.notification-preview-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin-bottom: 14px; }
+.notification-message-preview { margin: 14px 0; padding: 16px; border: 1px solid var(--border, #dce5df); border-radius: 12px; background: var(--surface-soft, #f7faf8); }
+.notification-message-preview h4 { margin: 0; }
+.notification-message-preview pre { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; color: var(--text, #25352d); }
+.notification-attachment { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 12px; border: 1px dashed var(--border, #dce5df); border-radius: 10px; }
+.notification-attachment > span { font-size: 22px; }
+.notification-attachment small { display: block; color: var(--muted, #6b7a71); margin-top: 3px; }
+.notification-preview-meta .mini-item { min-width: 0; }
+.notification-preview-meta .mini-item b { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .notification-policy-grid, .notification-preview-meta { grid-template-columns: 1fr; }
+  .notification-filters { gap: 6px; }
+  .notification-filter { font-size: 12px; padding: 6px 9px; }
+}
+.notification-card-attachment { max-width: 540px; margin: 0 auto 16px; padding: 10px; overflow: hidden; border: 1px solid var(--border, #dce5df); border-radius: 12px; background: var(--surface, #fff); }
+.notification-card-attachment .muzakki-id-card { width: 100%; box-sizing: border-box; }
+.notification-card-attachment .muzakki-id-card-qr svg { max-width: 100%; height: auto; }

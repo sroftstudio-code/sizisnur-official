@@ -1,0 +1,27 @@
+
+/* Public QR card scan and simulated delivery popup. */
+.pi-card-scan{margin:0 0 18px;padding:15px;border:1px solid #c9ded2;border-radius:12px;background:#f5faf7}
+.pi-card-scan p{margin:5px 0 11px;color:#5d7067;font-size:.88rem}
+.pi-card-scan .scan-inline{display:flex;gap:8px;align-items:stretch}
+.pi-card-scan .scan-inline input{min-width:0;flex:1}
+.pi-card-camera{width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-top:10px;background:#172a22}
+.pi-card-delivery-overlay{position:fixed;z-index:10000;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(12,30,22,.72);overflow:auto}
+.pi-card-delivery-dialog{width:min(900px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:18px;background:#fff;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.28)}
+.pi-card-delivery-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.pi-card-delivery-head small{font-size:.68rem;font-weight:800;letter-spacing:.12em;color:#287451}
+.pi-card-delivery-head h2{margin:5px 0 12px}
+@media(max-width:620px){.pi-card-scan .scan-inline{flex-wrap:wrap}.pi-card-scan .scan-inline input{flex-basis:100%}.pi-card-delivery-dialog{padding:14px}.pi-card-delivery-head{align-items:flex-start}}
+
+/* QR delivery and scan panels are interactive UI, not fixed document previews. */
+body.dark .pi-card-scan {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+body.dark .pi-card-scan p { color: var(--muted); }
+body.dark .pi-card-delivery-dialog {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+body.dark .pi-card-delivery-head small { color: var(--ui-accent-ink); }
