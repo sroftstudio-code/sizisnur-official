@@ -7,6 +7,7 @@
     "test": "node --test tests/*.test.cjs",
     "check:js": "node scripts/check-js.cjs",
     "check:architecture": "node --test tests/architecture-cleanup.test.cjs",
-    "verify": "npm run check:js && npm run check:architecture && npm test"
+    "verify": "npm run check:js && npm run check:pb && npm run check:architecture && npm test",
+    "check:pb": "node scripts/check-pb.cjs"
   }
 }

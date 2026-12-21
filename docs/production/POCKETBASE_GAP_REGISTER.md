@@ -84,3 +84,21 @@ Daftar ini adalah kebutuhan pemodelan awal, bukan keputusan nama collection fina
 - `pb_public/index.html`
 - `setup-vps.sh`
 - `Caddyfile`
+
+## Sprint 1 status update — 2026-12-21
+
+Implemented as an isolated foundation slice:
+
+- `1734999999_initial_users_auth_collection.js` bootstraps the expected `users` Auth collection on fresh installs and preserves existing users collections.
+- `1797849000_sizisnur_security_foundation.js` adds locked `tenants`, `tenant_memberships`, and `security_audit_events` collections.
+- `sizisnur_security.pb.js` adds authenticated, allowlisted tenant-context routes.
+- `pb_public/js/pb-client.js` is a lazy adapter, intentionally not loaded by `index.html`.
+- New mocked migration/API contract tests and `check:pb` syntax gate are included.
+
+Still blocked from production activation:
+
+- The exact pinned PocketBase binary (`0.40.6`) is not present in the source archive, so migrations and hooks have not been executed against the actual runtime.
+- The existing migration set now has a fresh-install users bootstrap, but the schema has not been applied to a real staging database.
+- Membership provisioning is superuser-only; no tenant admin invitation/role management route exists.
+- Token storage/revocation policy and platform-admin separation are not yet implemented.
+- Existing `/api/public/summary`, legacy WhatsApp hooks, and any future `/sync` route remain outside this foundation and must not be considered production-safe.
