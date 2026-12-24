@@ -5,6 +5,7 @@
 
 # Data & Binary PocketBase (Jangan di-commit)
 pb_data/
+pb_data*
 pocketbase
 pocketbase.exe
 
